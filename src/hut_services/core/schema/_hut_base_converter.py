@@ -20,7 +20,7 @@ from .geo import LocationEleSchema
 from .locale import TranslationSchema
 
 if __name__ == "__main__":  # only for testing
-    from icecream import ic  # type: ignore[import-untyped] # noqa: F401, RUF100 , PGH003
+    from icecream import ic  # noqa: F401, RUF100
 
 
 TSourceData = TypeVar("TSourceData", bound=SourceDataSchema)
