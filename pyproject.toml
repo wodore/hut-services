@@ -26,7 +26,7 @@ classifiers = [
 dependencies = [
   "pydantic==2.*",            # https://pypi.org/project/pydantic/
   "overpy==0.7",              # https://pypi.org/project/overpy/
-  "geojson-pydantic==1.*",    # https://pypi.org/project/geojson-pydantic/
+  "geojson-pydantic==2.*",    # https://pypi.org/project/geojson-pydantic/
   "phonenumbers==8.*",        # https://pypi.org/project/phonenumbers/
   "easydict==1.*",            # https://pypi.org/project/easydict/
   "xmltodict>=0.13.0,<1.0",   # https://pypi.org/project/xmltodict/
