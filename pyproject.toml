@@ -31,7 +31,7 @@ dependencies = [
   "easydict==1.*",            # https://pypi.org/project/easydict/
   "xmltodict>=0.13.0,<1.0",   # https://pypi.org/project/xmltodict/
   "httpx>=0.25.2",            # https://pypi.org/project/httpx/
-  "python-slugify==8.*",      # https://pypi.org/project/python-slugify/
+  "python-slugify==9.*",      # https://pypi.org/project/python-slugify/
   "wikidata>=0.7.0,<1.0",     # https://pypi.org/project/wikidata/
   "defusedxml>=0.7.1,<1.0",   # https://pypi.org/project/defusedxml/
   "pydantic-string-url==1.*", # https://pypi.org/project/pydantic-string-url/
@@ -61,7 +61,6 @@ dev = [
   "tox==4.*",        # https://pypi.org/project/tox/
   # types
   "types-xmltodict==0.*",      # https://pypi.org/project/types-xmltodict/
-  "types-python-slugify==8.*", # https://pypi.org/project/types-python-slugify/
   "types-requests==2.*",       # https://pypi.org/project/types-requests/
   "types-dateparser==1.*",     # https://pypi.org/project/types-dateparser/
   "types-defusedxml==0.7.*",   # https://pypi.org/project/types-defusedxml/
@@ -171,7 +170,7 @@ DEP004 = [
   "toml",
 ] # only in dev
 DEP003 = ["hut_services"] # transitive dependencies
-DEP002 = ["types-xmltodict", "types-python-slugify"] # not used
+DEP002 = ["types-xmltodict"] # not used
 
 [build-system]
 requires = ["hatchling"]
