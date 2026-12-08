@@ -127,15 +127,19 @@ class _Places(BaseModel):
 
 
 class _InfoComp(BaseModel):
+    """Comfort details. The API only sends the entries a hut has values for (2026-12:
+    42 % of the huts lacked one or more of the former "required" keys, which invalidated
+    the whole collection), so every entry is optional."""
+
     site_officiel: _SiteOfficiel | None = None
-    manque_un_mur: _ValeurNom
-    cheminee: _ValeurNom
-    poele: _ValeurNom
-    couvertures: _ValeurNom
-    places_matelas: _PlacesMatelas
-    latrines: _ValeurNom
-    bois: _ValeurNom
-    eau: _ValeurNom
+    manque_un_mur: _ValeurNom | None = None
+    cheminee: _ValeurNom | None = None
+    poele: _ValeurNom | None = None
+    couvertures: _ValeurNom | None = None
+    places_matelas: _PlacesMatelas | None = None
+    latrines: _ValeurNom | None = None
+    bois: _ValeurNom | None = None
+    eau: _ValeurNom | None = None
 
 
 class _Description(BaseModel):
@@ -293,14 +297,17 @@ class RefugesInfoHut0Convert(BaseHutConverterSchema[RefugesInfoFeature]):
     @computed_field(alias="type")  # type: ignore[prop-decorator]
     @property
     def hut_type(self) -> HutTypeSchema:
+        info_comp = self._props.info_comp
+        missing_walls = (
+            info_comp.manque_un_mur.valeur if info_comp is not None and info_comp.manque_un_mur is not None else None
+        )
         return guess_hut_type(
             name=self.name.i18n or "",
             default=WODORE_HUT_TYPES.get(self._props.hut_type.ident, HutTypeEnum.unknown),
             capacity=self.capacity,
             elevation=self.location.ele,
             operator=None,
-            missing_walls=(self._props.info_comp.manque_un_mur.valeur if self._props.info_comp is not None else None)
-            or "0",
+            missing_walls=missing_walls or "0",
         )
 
     @computed_field  # type: ignore[prop-decorator]

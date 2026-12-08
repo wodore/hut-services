@@ -49,12 +49,9 @@ class GeocodeHutSchema(SourceDataSchema):
 
     def get_location(self) -> LocationEleSchema:
         """Get open street map location."""
-        _tags = self.extratags if self.extratags else OSMTagsOptional()  # pyright: ignore  # noqa: PGH003
-        try:
-            ele = float(_tags.ele)  # type: ignore  # noqa: PGH003
-        except (ValueError, TypeError):
-            ele = None
-        return LocationEleSchema(lat=self.lat, lon=self.lon, ele=ele)
+        return LocationEleSchema(
+            lat=self.lat, lon=self.lon, ele=self.extratags.ele if self.extratags is not None else None
+        )
 
 
 class GeocodeProperties(SourcePropertiesSchema):
