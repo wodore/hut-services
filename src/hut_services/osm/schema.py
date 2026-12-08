@@ -1,8 +1,9 @@
 import logging
+import math
 import textwrap
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 from hut_services import (
     BaseHutConverterSchema,
@@ -19,6 +20,7 @@ from hut_services import (
     SourcePropertiesSchema,
     TranslationSchema,
 )
+from hut_services.core.schema.geo.elevation import parse_elevation
 from hut_services.core.schema.geo.types import Elevation, Latitude, Longitude
 
 from ..core.guess import guess_hut_type
@@ -28,6 +30,11 @@ from ..core.guess import guess_hut_type
 from .exceptions import OSMCoordinatesError
 
 logger = logging.getLogger(__name__)
+
+# Bounds of `Elevation` (types.py), read from the annotation so they cannot drift.
+_ELE_FIELD: Any = get_args(Elevation)[1]
+_ELE_MIN = next((limit.ge for limit in _ELE_FIELD.metadata if hasattr(limit, "ge")), -math.inf)
+_ELE_MAX = next((limit.lt for limit in _ELE_FIELD.metadata if hasattr(limit, "lt")), math.inf)
 
 
 class OSMTags(BaseModel):
@@ -60,13 +67,26 @@ class OSMTags(BaseModel):
     # ele: Optional[Elevation]
     ele: Elevation | None = None
 
+    @field_validator("ele", mode="before")
+    @classmethod
+    def _parse_ele(cls, value: object) -> float | None:
+        """`ele` is free text in OSM (``1,214``, ``1613,5``, ``1613 m`` ...).
+
+        Unparsable or implausible values become `None` (unknown elevation) instead of
+        invalidating the hut: one odd tag used to abort a whole import.
+        """
+        ele = parse_elevation(value)
+        if ele is not None and not (_ELE_MIN <= ele < _ELE_MAX):
+            logger.warning("OSM `ele` tag out of range, ignored: %r", value)
+            return None
+        return ele
+
 
 class OSMTagsOptional(OSMTags):
     """Open street map tags, all optional."""
 
     tourism: str | None = None  # type: ignore[assignment]
     name: str | None = None  # type: ignore[assignment]
-    ele: float | str | None = None  # type: ignore[assignment]
 
 
 class OsmHutSchema(SourceDataSchema):
