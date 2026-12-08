@@ -10,7 +10,7 @@ import copy
 
 import pytest
 
-from hut_services.core.schema import HutSchema
+from hut_services.core.schema import HutSchema, HutTypeEnum
 from hut_services.refuges_info.schema import (
     RefugesInfoFeature,
     RefugesInfoFeatureCollection,
@@ -138,3 +138,47 @@ def test_reduced_info_comp_converts() -> None:
 def test_all_shapes_convert(info_comp: dict) -> None:
     """Every shape goes through the production conversion."""
     assert isinstance(_convert(RefugesInfoFeature.model_validate(_feature(info_comp))), HutSchema)
+
+
+VALSOREY_OWNER = (  # real owner text of Cabane de Valsorey (1511), trimmed
+    "Club Alpin Suisse, section La-Chaux-de-Fonds dont on peut consulter le [Site ]"
+    "(http://www.cas-chauxdefonds.ch/index.php?option=com_content) pour les coordonnées.\n"
+    "Site officiel: http://valsorey.ch/page/rwi-pgs-page-lg-friso-num-friso_indx.html"
+)
+
+
+@pytest.mark.parametrize(
+    ("proprio", "remarque", "expected"),
+    [
+        # the club link is not the hut's site, the labelled line is
+        (VALSOREY_OWNER, None, "http://valsorey.ch/page/rwi-pgs-page-lg-friso-num-friso_indx.html"),
+        ("Site officiel: <https://www.fluhsee.ch/>", None, "https://www.fluhsee.ch/"),  # autolink, the most common form
+        ("**Site officiel**: https://www.x.ch/a", None, "https://www.x.ch/a"),
+        ("Site officiel: [Cabane](https://example.org/cabane)", None, "https://example.org/cabane"),
+        ("voir leur [site internet](https://www.sac-bluemlisalp.ch/de/H)", None, "https://www.sac-bluemlisalp.ch/de/H"),
+        ("SITE OFFICIEL https://example.org/x.", None, "https://example.org/x"),  # no colon, trailing dot
+        (None, "Site officiel: http://refugeplanlombardie.com", "http://refugeplanlombardie.com"),
+        # links without the label are not the hut's site
+        ("Renseignements: http://www.club-foo.fr/", None, ""),
+        ("Site officiel du CAS: https://www.club.ch/cabane", None, ""),
+        ("Le site du parc a changé : http://www.vanoise-parcnationale.fr", None, ""),
+        ("Site officiel :", None, ""),
+        (None, None, ""),
+    ],
+)
+def test_official_site_from_text(proprio: str | None, remarque: str | None, expected: str) -> None:
+    """refuges.info delivers no structured website: editors write « Site officiel: <url> » into the owner field."""
+    feature = _feature(None)
+    feature["properties"]["proprio"]["valeur"] = proprio
+    feature["properties"]["remarque"]["valeur"] = remarque
+    assert _convert(RefugesInfoFeature.model_validate(feature)).url == expected
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [("Oui", HutTypeEnum.shelter), ("Non", HutTypeEnum.selfhut), ("Inconnu", HutTypeEnum.selfhut)],
+)
+def test_missing_wall_answer_drives_hut_type(answer: str, expected: HutTypeEnum) -> None:
+    """« manque un mur »: `Oui` makes the hut a shelter. The answer never counted before."""
+    info_comp = {**INFO_COMP_SHAPES["full"], "manque_un_mur": {"nom": "Manque un mur", "valeur": answer}}
+    assert _convert(RefugesInfoFeature.model_validate(_feature(info_comp))).hut_type.if_open == expected

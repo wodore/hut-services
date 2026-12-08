@@ -38,6 +38,53 @@ from hut_services.core.guess import guess_hut_type, guess_slug_name
             {"name": "Tiefbiwak", "capacity": CapacitySchema(open=20, closed=None), "elevation": 2000.0},
             HutTypeSchema(open=HutTypeEnum.selfhut, closed=None),
         ),
+        # « manque un mur » from refuges.info: `Oui` makes it a shelter (a bivouac high up).
+        # The answer used to be `int()`-parsed, failed, and never counted.
+        (
+            {
+                "name": "Abri de la cayolle",
+                "capacity": CapacitySchema(open=8, closed=None),
+                "elevation": 2200.0,
+                "missing_walls": "Oui",
+            },
+            HutTypeSchema(open=HutTypeEnum.shelter, closed=None),
+        ),
+        (
+            {
+                "name": "Abri de la cayolle",
+                "capacity": CapacitySchema(open=8, closed=None),
+                "elevation": 2200.0,
+                "missing_walls": "Non",
+            },
+            HutTypeSchema(open=HutTypeEnum.selfhut, closed=None),
+        ),
+        (
+            {
+                "name": "Abri de la cayolle",
+                "capacity": CapacitySchema(open=8, closed=None),
+                "elevation": 2200.0,
+                "missing_walls": "Inconnu",
+            },
+            HutTypeSchema(open=HutTypeEnum.selfhut, closed=None),
+        ),
+        (
+            {
+                "name": "Abri de la cayolle",
+                "capacity": CapacitySchema(open=8, closed=None),
+                "elevation": 2200.0,
+                "missing_walls": 1,
+            },
+            HutTypeSchema(open=HutTypeEnum.shelter, closed=None),
+        ),
+        (
+            {
+                "name": "Abri sans nom",
+                "capacity": CapacitySchema(open=0, closed=None),
+                "elevation": 2800.0,
+                "missing_walls": "oui",
+            },
+            HutTypeSchema(open=HutTypeEnum.bivouac, closed=None),
+        ),
     ],
 )
 def test_guess_hut_type(params: dict[str, Any], expected: HutTypeSchema) -> None:

@@ -22,6 +22,35 @@ HOSTEL_NAMES = [r"hostel", r"jugendherberg"]
 RESTAURANT_NAMES = [r"restaurant", r"ristorante", r"beizli"]
 _ALP_NAMES = ["alp", "alm", "hof"]
 
+# refuges.info answers for « manque un mur » (the hut lacks one wall).
+_YES_NO: dict[str, int] = {
+    "oui": 1,
+    "yes": 1,
+    "non": 0,
+    "no": 0,
+    "inconnu": 0,
+    "unknown": 0,
+}
+
+
+def _missing_walls(value: int | str | None) -> int:
+    """Normalize `missing_walls` to a number.
+
+    refuges.info sends `Oui` / `Non` / `Inconnu`; `int("Oui")` used to fail and fall back to 0,
+    so the answer was never taken into account.
+    """
+    if value is None:
+        return 0
+    if not isinstance(value, str):
+        return int(value)
+    text = value.strip().lower()
+    if text in _YES_NO:
+        return _YES_NO[text]
+    try:
+        return int(text)
+    except ValueError:
+        return 0
+
 
 def _in(patterns: list, target: str) -> bool:
     return any(re.search(pat.lower(), target.lower()) for pat in patterns)
@@ -47,7 +76,8 @@ def guess_hut_type(
         capacity: capacity for a open and closed hut
         operator: who is operating the hut
         osm_tag: osm toursm tag
-        missing_walls: missing_walls value from refuges.info
+        missing_walls: whether the hut lacks one wall: refuges.info's `Oui` / `Non` / `Inconnu`,
+            yes/no, or a number (> 0 -> shelter)
         open_monthly: list which month it is open
         attended: the hut is staffed/wardened; do not downgrade small attended huts to selfhut"""
     # check if every month is closed
@@ -60,12 +90,7 @@ def guess_hut_type(
     capacity_closed = capacity.if_closed or 0 if capacity is not None else 0
     elevation = elevation or 1500
     osm_tag = osm_tag or ""
-    missing_walls = missing_walls or 0
-    if isinstance(missing_walls, str):
-        try:
-            missing_walls = int(missing_walls)
-        except ValueError:
-            missing_walls = 0
+    missing_walls = _missing_walls(missing_walls)
 
     name = name.lower()
     _possible_hut = _in(HUT_NAMES, name)

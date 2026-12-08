@@ -1,4 +1,5 @@
 import logging
+import re
 from enum import Enum
 from typing import Literal, cast
 
@@ -50,6 +51,35 @@ WODORE_HUT_TYPES: dict[int, HutTypeEnum] = {
     9: HutTypeEnum.hut,
     28: HutTypeEnum.bhotel,
 }
+
+# An editor's explicit « Site officiel: <url> » line. refuges.info delivers no structured website
+# any more (not in any export format, 2026-12): the official site is written into the free-text
+# owner/access field — next to other links (club pages, route blogs) that are *not* the hut's site,
+# which is why the label is required.
+_URL = r"(?:https?://|www\.)[^\s<>()\[\]\"']+"
+_OFFICIAL_SITE = re.compile(
+    rf"""(?ix)
+    \b site \s* (?: officiel | internet | web )
+    [*_]* \s* (?: \] \s* )? [:=\-\u2013\u2014]? \s*    # emphasis, or the label ending a link text « … site internet](url) »
+    (?: \( (?P<text> {_URL}) \)
+    | \[ [^\]]* \] \( (?P<link> {_URL}) \)
+    | < (?P<angle> {_URL}) >
+    | (?P<bare> {_URL}) )
+    """
+)
+
+
+def _official_site(*texts: str | None) -> str:
+    """The hut's official website as stated in the given texts ("" if none)."""
+    for text in texts:
+        if not text:
+            continue
+        for match in _OFFICIAL_SITE.finditer(text):
+            url = match.group("text") or match.group("link") or match.group("angle") or match.group("bare") or ""
+            url = url.rstrip(".,;:!?")
+            if url:
+                return url
+    return ""
 
 
 class RefugesInfoProperties(SourcePropertiesSchema):
@@ -283,8 +313,11 @@ class RefugesInfoHut0Convert(BaseHutConverterSchema[RefugesInfoFeature]):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def url(self) -> str:
-        official_site = self._props.info_comp.site_officiel if self._props.info_comp is not None else None
-        return (official_site.url or "") if official_site else ""
+        info_comp = self._props.info_comp
+        official_site = info_comp.site_officiel if info_comp is not None else None
+        if official_site is not None and official_site.url:
+            return official_site.url
+        return _official_site(self._props.proprio.valeur, self._props.remarque.valeur)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -298,6 +331,7 @@ class RefugesInfoHut0Convert(BaseHutConverterSchema[RefugesInfoFeature]):
     @property
     def hut_type(self) -> HutTypeSchema:
         info_comp = self._props.info_comp
+        # « manque un mur »: "Oui" / "Non" / "Inconnu" — interpreted by `guess_hut_type`
         missing_walls = (
             info_comp.manque_un_mur.valeur if info_comp is not None and info_comp.manque_un_mur is not None else None
         )
@@ -307,7 +341,7 @@ class RefugesInfoHut0Convert(BaseHutConverterSchema[RefugesInfoFeature]):
             capacity=self.capacity,
             elevation=self.location.ele,
             operator=None,
-            missing_walls=missing_walls or "0",
+            missing_walls=missing_walls,
         )
 
     @computed_field  # type: ignore[prop-decorator]
